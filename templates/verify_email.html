@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Verification - Faceon</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='faceon_logo.png') }}">
+</head>
+<body class="login-page">
+    <div class="panel login-box">
+        <div style="text-align: center; margin-bottom: 2rem;">
+            <img src="{{ url_for('static', filename='faceon_logo.png') }}" alt="Faceon" style="width:56px;height:56px;border-radius:14px;object-fit:cover;margin-bottom:12px;">
+            <h2 style="margin: 0;">Email Verification</h2>
+            <p style="color: var(--text-muted); margin: 5px 0 0 0;">Confirm your account before logging in.</p>
+        </div>
+
+        {% if error %}
+        <div class="auth-error">{{ error }}</div>
+        {% endif %}
+
+        {% if message %}
+        <div class="auth-message">{{ message }}</div>
+        {% endif %}
+
+        <div class="auth-links" style="justify-content: center; margin-top: 2rem;">
+            <a href="/" class="btn-primary" style="text-decoration:none; color:white; padding: 12px 30px;">Go to Login Panel</a>
+        </div>
+    </div>
+</body>
+</html>

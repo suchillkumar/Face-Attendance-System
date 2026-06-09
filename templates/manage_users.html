@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Users - FocusRec{% endblock %}
+
+{% block content %}
+<div class="page-title">
+    <h1>User Management</h1>
+    <p>Register new users and train face models</p>
+</div>
+
+<div class="layout-grid">
+    <!-- Registration Form Column -->
+    <div class="panel">
+        <h2 class="panel-title" style="margin-bottom: 2rem;"><i class="material-icons">person_add</i> Add New User</h2>
+        
+        <form id="register-form">
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" name="newusername" id="newusername" placeholder="John Doe" required>
+            </div>
+            
+            <div class="form-group">
+                <label>Employee ID Code</label>
+                <input type="text" name="newuserid" id="newuserid" placeholder="EMP-001" required>
+            </div>
+
+            <div class="form-group" style="margin-top: 2rem;">
+                <label>Face Samples (Required for Training)</label>
+                <div class="video-container" id="camera-container" style="background: black;">
+                    <!-- Placeholder -->
+                    <div id="camera-placeholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 10px;">
+                        <i class="material-icons" style="font-size: 3rem; color: #334155;">camera_alt</i>
+                        <span>Camera setup</span>
+                    </div>
+                    <!-- Video Feed -->
+                    <img id="video-feed" src="" alt="Live Feed">
+                </div>
+            </div>
+
+            <div style="text-align: center;">
+                <button type="button" id="btn-start" class="btn-primary" style="width: auto; padding: 10px 30px; margin-bottom: 1.5rem;" onclick="startCamera()">
+                    Start Camera
+                </button>
+            </div>
+
+            <!-- Face Samples Preview -->
+            <div id="samples-container" style="display: none; margin-top: 1rem;">
+                <span class="samples-title">Face Samples Captured (Preview of 50 Angles)</span>
+                <div class="samples-gallery" id="samples-gallery">
+                    <!-- Thumbnails will appear here after registration -->
+                </div>
+            </div>
+
+            <button type="submit" id="btn-submit" class="btn-primary" style="font-size: 1.1rem; padding: 16px;">
+                Register & Train User
+            </button>
+        </form>
+    </div>
+
+    <!-- Registered Users Column -->
+    <div class="panel">
+        <div class="panel-header" style="border-bottom: 1px solid var(--card-border); padding-bottom: 1.5rem; margin-bottom: 1.5rem;">
+            <h2 class="panel-title"><i class="material-icons">format_list_bulleted</i> Registered Users</h2>
+            <button class="icon-btn" onclick="window.location.reload()">
+                <i class="material-icons">refresh</i>
+            </button>
+        </div>
+
+        <div style="max-height: 500px; overflow-y: auto;">
+            {% if user_list %}
+                <ul style="list-style: none; padding: 0; margin: 0;">
+                {% for user in user_list %}
+                    <li style="padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <strong>{{ user.split('_')[0] }}</strong> <br>
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">{{ user.split('_')[1] }}</span>
+                        </div>
+                        <button class="icon-btn" style="color: var(--danger);" onclick="deleteUser('{{ user.split('_')[0] }}', '{{ user.split('_')[1] }}')" title="Delete User">
+                            <i class="material-icons">delete</i>
+                        </button>
+                    </li>
+                {% endfor %}
+                </ul>
+            {% else %}
+                <div style="text-align: center; color: var(--text-muted); padding: 40px 0;">No users found.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function startCamera() {
+        document.getElementById('camera-placeholder').style.display = 'none';
+        // Note: For registration, the backend loop captures 50 frames automatically in /api/add_user.
+        // But we want to show a live stream before they click "Register"
+        document.getElementById('video-feed').src = "{{ url_for('video_feed', mode='register') }}";
+        document.getElementById('video-feed').style.display = 'block';
+        document.getElementById('btn-start').style.display = 'none';
+    }
+
+    document.getElementById('register-form').onsubmit = async (e) => {
+        e.preventDefault();
+        
+        // If camera isn't started yet, tell user
+        if(document.getElementById('btn-start').style.display !== 'none') {
+            showToast("Please Start Camera before registering.", "error");
+            return;
+        }
+
+        const btn = document.getElementById('btn-submit');
+        const formData = new FormData(e.target);
+        
+        btn.disabled = true;
+        btn.innerHTML = '<i class="material-icons rotating" style="animation: spin 1s linear infinite;">sync</i> Capturing 50 Face Angles (Please wait 10-20s)...';
+        
+        try {
+            // This API blocks while it captures 5 frames
+            const res = await fetch('/api/add_user', { method: 'POST', body: formData });
+            const data = await res.json();
+            
+            if (data.status === 'SUCCESS') {
+                showToast(data.message, 'success');
+                // Stop camera stream but keep feed area for samples
+                document.getElementById('video-feed').src = "";
+                document.getElementById('video-feed').style.display = 'none';
+                document.getElementById('camera-placeholder').style.display = 'flex';
+                
+                // Show samples
+                const gallery = document.getElementById('samples-gallery');
+                gallery.innerHTML = '';
+                data.samples.forEach(src => {
+                    const img = document.createElement('img');
+                    img.src = src;
+                    img.className = 'sample-img';
+                    gallery.appendChild(img);
+                });
+                document.getElementById('samples-container').style.display = 'block';
+                
+                // Reset button
+                btn.disabled = false;
+                btn.innerHTML = 'Register & Train User';
+                
+                // Clear inputs
+                document.getElementById('newusername').value = '';
+                document.getElementById('newuserid').value = '';
+            } else {
+                showToast(data.message, 'error');
+                btn.disabled = false;
+                btn.innerHTML = 'Register & Train User';
+            }
+        } catch (err) {
+            showToast('Registration Error', 'error');
+            btn.disabled = false;
+            btn.innerHTML = 'Register & Train User';
+        }
+    };
+
+    async function deleteUser(username, userid) {
+        if(!confirm(`Are you sure you want to completely delete user ${username}?\nThis will erase their face data and retrain the model.`)) return;
+        
+        try {
+            const res = await fetch('/api/delete_user', { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: username, userid: userid }) 
+            });
+            const data = await res.json();
+            if (data.status === 'SUCCESS') {
+                showToast(data.message, 'success');
+                setTimeout(() => window.location.reload(), 1500);
+            } else {
+                showToast(data.message, 'error');
+            }
+        } catch (err) {
+            showToast("Failed to delete user", 'error');
+        }
+    }
+</script>
+<style>
+@keyframes spin { 100% { transform: rotate(360deg); } }
+</style>
+{% endblock %}

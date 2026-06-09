@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Face Attendance Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        /* In-page styling for the monitor */
+        .video-container {
+            position: relative;
+            width: 100%;
+            border-radius: 16px;
+            overflow: hidden;
+            background: #000;
+            border: 2px solid var(--glass-border);
+            aspect-ratio: 16/9;
+        }
+        #video-feed {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .monitor-overlay {
+            position: absolute;
+            top: 1rem;
+            left: 1rem;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 4px 12px;
+            border-radius: 8px;
+            color: #10b981;
+            font-size: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .pulse {
+            width: 8px;
+            height: 8px;
+            background: #10b981;
+            border-radius: 50%;
+            animation: pulse-animation 2s infinite;
+        }
+        @keyframes pulse-animation {
+            0% { box-shadow: 0 0 0 0px rgba(16, 185, 129, 0.7); }
+            100% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+        }
+        .toast-container {
+            position: fixed;
+            top: 2rem;
+            right: 2rem;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .custom-toast {
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            color: white;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 300px;
+            animation: slideIn 0.3s ease-out;
+        }
+        .toast-success { border-left: 4px solid #10b981; }
+        .toast-warning { border-left: 4px solid #f59e0b; }
+        .toast-error { border-left: 4px solid #ef4444; }
+    </style>
+</head>
+<body>
+    <div class="toast-container" id="toast-container"></div>
+
+    <div class="container-fluid">
+        <header>
+            <div class="navbar-brand">
+                <i class="material-icons">account_circle</i>
+                Face Attendance AI
+            </div>
+            <div class="navbar-text">
+                <span id="current-date"></span> | <span id="current-time"></span>
+            </div>
+            <div class="user-stats">
+                <span class="user-count">
+                    <i class="material-icons" style="font-size: 14px; vertical-align: middle;">group</i>
+                    <span id="total-users-badge">{{totalreg}}</span> Users
+                </span>
+            </div>
+        </header>
+
+        <main class="card-container" style="grid-template-columns: 1fr 1fr;">
+            <!-- Left Side: Live Monitor and Attendance -->
+            <div style="display: flex; flex-direction: column; gap: 2rem;">
+                <section class="glass-card">
+                    <div class="card-header">
+                        <i class="material-icons">sensors</i>
+                        <h2>Live Monitor</h2>
+                    </div>
+                    <div class="video-container">
+                        <div class="monitor-overlay">
+                            <div class="pulse"></div>
+                            LIVE STREAMING
+                        </div>
+                        <img id="video-feed" src="{{ url_for('video_feed') }}" alt="Live Feed">
+                    </div>
+                </section>
+
+                <section class="glass-card">
+                    <div class="card-header">
+                        <i class="material-icons">assignment</i>
+                        <h2>Today's Attendance</h2>
+                    </div>
+                    
+                    <div style="margin-bottom: 24px;">
+                        <button onclick="takeAttendance()" class="btn-primary-custom" id="attendance-btn">
+                            <i class="material-icons">beenhere</i>
+                            Mark Attendance
+                        </button>
+                    </div>
+
+                    <div class="table-responsive" id="attendance-table-container">
+                        <table>
+                            <thead>
+                                <tr><th>#</th><th>Name</th><th>ID</th><th>Time</th></tr>
+                            </thead>
+                            <tbody id="attendance-tbody">
+                                {% if l %}
+                                    {% for i in range(l) %}
+                                    <tr>
+                                        <td>{{ i+1 }}</td>
+                                        <td><strong>{{ names[i] }}</strong></td>
+                                        <td>{{ rolls[i] }}</td>
+                                        <td>{{ times[i] }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 40px 0;">No logs yet.</td></tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Side: Registration and Admin -->
+            <div style="display: flex; flex-direction: column; gap: 2rem;">
+                <section class="glass-card">
+                    <div class="card-header">
+                        <i class="material-icons">person_add</i>
+                        <h2>User Registration</h2>
+                    </div>
+                    
+                    <form id="registration-form">
+                        <div class="form-group">
+                            <label>Username</label>
+                            <input type="text" id="newusername" name="newusername" placeholder="e.g. John Doe" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Employee ID</label>
+                            <input type="text" id="newuserid" name="newuserid" placeholder="e.g. EMP101" required>
+                        </div>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 20px;">
+                            Position yourself in the monitor before starting.
+                        </p>
+                        <button type="submit" class="btn-primary-custom" style="width: 100%;" id="register-btn">
+                            <i class="material-icons">camera_alt</i>
+                            Register Face
+                        </button>
+                    </form>
+                </section>
+
+                <section class="glass-card" style="flex-grow: 1;">
+                    <div class="card-header">
+                        <i class="material-icons">settings</i>
+                        <h2>Admin Control</h2>
+                    </div>
+                    <div style="color: var(--text-muted); font-size: 0.9rem;">
+                        <p>Camera Status: <span style="color: #10b981;">Online</span></p>
+                        <p>Database: <span style="color: var(--accent);">Active</span></p>
+                        <hr style="border: 0; border-top: 1px solid var(--glass-border); margin: 1rem 0;">
+                        <p>Use the live monitor to ensure proper face positioning for high-accuracy recognition.</p>
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <footer>
+            &copy; 2026 Advanced AI Attendance Dashboard.
+        </footer>
+    </div>
+
+    <script>
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `custom-toast toast-${type}`;
+            const icon = type === 'success' ? 'check_circle' : (type === 'warning' ? 'warning' : 'error');
+            toast.innerHTML = `<i class="material-icons">${icon}</i><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-20px)';
+                setTimeout(() => toast.remove(), 500);
+            }, 4000);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const dOpt = { weekday: 'short', month: 'short', day: 'numeric' };
+            const tOpt = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+            document.getElementById('current-date').textContent = now.toLocaleDateString('en-US', dOpt);
+            document.getElementById('current-time').textContent = now.toLocaleTimeString('en-US', tOpt);
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        async function takeAttendance() {
+            const btn = document.getElementById('attendance-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="material-icons">sync</i> Processing...';
+            
+            try {
+                const response = await fetch('/api/take_attendance', { method: 'POST' });
+                const data = await response.json();
+                
+                if (data.status === 'SUCCESS') {
+                    showToast(data.message, 'success');
+                    location.reload(); // Quick refresh to update table
+                } else if (data.status === 'WARNING') {
+                    showToast(data.message, 'warning');
+                } else {
+                    showToast(data.message, 'error');
+                }
+            } catch (error) {
+                showToast('Server communication error', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="material-icons">beenhere</i> Mark Attendance';
+            }
+        }
+
+        document.getElementById('registration-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('register-btn');
+            const formData = new FormData(e.target);
+            
+            btn.disabled = true;
+            btn.innerHTML = '<i class="material-icons">sync</i> Capturing (Stay Still)...';
+            
+            try {
+                const response = await fetch('/api/add_user', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                
+                if (data.status === 'SUCCESS') {
+                    showToast(data.message, 'success');
+                    setTimeout(() => location.reload(), 2000);
+                } else {
+                    showToast(data.message, 'error');
+                }
+            } catch (error) {
+                showToast('Registration failed', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="material-icons">camera_alt</i> Register Face';
+            }
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+[
+  {
+    "username": "Suvi",
+    "email": "suvithsuvi11@gmail.com",
+    "password_hash": "scrypt:32768:8:1$Gc0gllAt64jBRom0$7a1c845b753dd58ae40f256e2c63300c3c10ba399af729f3c91c3932765c3cca694855370ba16b8f869361be8d942e46ed0d51095289eaa7adaa302be4ed7f75",
+    "verified": true
+  },
+  {
+    "username": "testuserurllib",
+    "email": "testurllib@email.com",
+    "password_hash": "scrypt:32768:8:1$Nr3ayuIIIg4KCI37$3f5161ab3a8abe576b354a0a48b702ee0600932c22e07d6c66318bebaaecab7ce6509760d2d540de1bf09d96273a28a079e2f44e2cc9c3a0b6fa41dd356e9788",
+    "verified": false
+  },
+  {
+    "username": "testuser_9627",
+    "email": "test_8500@email.com",
+    "password_hash": "scrypt:32768:8:1$6ln9Ox8yyt1GFiSh$4d5523c81452e8f0d95c49818d96d2390c57e230900a783091c26531cf56fad20ded72bc31c010d4c2fecf620ffe85a2e016e89239ba8e9192612854d5edd04b",
+    "verified": false
+  },
+  {
+    "username": "Suviiii",
+    "email": "suvithsivakumar19@gmail.com",
+    "password_hash": "scrypt:32768:8:1$UXetltk0VjrIZNmO$7f21c6b47885ebb27221d214ba622f294e8e9c06c6a52d17920fa8081d85d68c1e03ceb260381b1c0851e84ec0c43ce4a905e036b2de1d1647f0d33076d66655",
+    "verified": true
+  },
+  {
+    "username": "admin",
+    "email": "admin@gmail.com",
+    "password_hash": "scrypt:32768:8:1$jOTIwG8vibhE1not$873e28b359dd74dbb6bfba66cfeb67fb50da21ca2d12e8bce662004463b6865a26e6e36c74ca9c305f41ae1a128c59bf274677c61c01f266a114b02144b20460",
+    "verified": false
+  }
+]

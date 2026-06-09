@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Faceon{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='faceon_logo.png') }}">
+</head>
+<body>
+    <div id="toast-container"></div>
+
+    <!-- Sidebar Layout -->
+    <nav class="sidebar">
+        <div class="brand">
+            <img src="{{ url_for('static', filename='faceon_logo.png') }}" alt="Faceon Logo" style="width:32px;height:32px;border-radius:8px;object-fit:cover;">
+            Faceon
+        </div>
+
+        <a href="/live_dashboard" class="nav-link {% if current_page == 'live_dashboard' %}active{% endif %}">
+            <i class="material-icons">pie_chart</i>
+            Live Dashboard
+        </a>
+        <a href="/manage_users" class="nav-link {% if current_page == 'manage_users' %}active{% endif %}">
+            <i class="material-icons">people</i>
+            Manage Users
+        </a>
+
+        <a href="/logout" class="nav-link logout">
+            <i class="material-icons">logout</i>
+            Logout
+        </a>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast-msg ${type}`;
+            toast.innerHTML = `<i class="material-icons">${type === 'success' ? 'check_circle' : 'error'}</i> ${message}`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 3000);
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

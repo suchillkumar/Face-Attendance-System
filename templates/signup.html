@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up - Faceon</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='faceon_logo.png') }}">
+</head>
+<body class="login-page">
+    <div class="panel login-box">
+        <div style="text-align: center; margin-bottom: 2rem;">
+            <img src="{{ url_for('static', filename='faceon_logo.png') }}" alt="Faceon" style="width:56px;height:56px;border-radius:14px;object-fit:cover;margin-bottom:12px;">
+            <h2 style="margin: 0;">Create Account</h2>
+            <p style="color: var(--text-muted); margin: 5px 0 0 0;">Sign up to access the Faceon dashboard.</p>
+        </div>
+
+        {% if error %}
+        <div class="auth-error">{{ error }}</div>
+        {% endif %}
+
+        {% if message %}
+        <div class="auth-message">{{ message }}</div>
+        {% endif %}
+
+        {% if verify_link %}
+        <div class="auth-message verify-link" style="text-align:center; padding: 18px; border: 2px solid var(--accent); background: rgba(59,130,246,0.15);">
+            <div style="font-size:1.1rem; color:var(--text-main); margin-bottom: 8px;">⚠️ Email Not Configured</div>
+            <p style="color:var(--text-muted); font-size: 0.9rem; margin-bottom: 12px;">Your email configuration is empty, so we couldn't send the real email. To continue immediately, click the manual verification link below:</p>
+            <a href="{{ verify_link }}" class="btn-primary" style="display:inline-block; font-size:0.95rem; padding: 10px 20px; text-decoration:none;">Verify My Account</a>
+        </div>
+        {% endif %}
+
+        <form class="auth-form" action="/signup" method="POST">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" name="username" placeholder="Your username" required autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" name="email" placeholder="you@example.com" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" placeholder="••••••••" required>
+            </div>
+            <div class="form-group">
+                <label>Confirm Password</label>
+                <input type="password" name="confirm_password" placeholder="••••••••" required>
+            </div>
+            <button type="submit" class="btn-primary">Sign Up</button>
+        </form>
+
+        <div class="auth-links">
+            <a href="/">Already have an account? Login</a>
+            <a href="/forgot-password">Forgot password?</a>
+        </div>
+    </div>
+</body>
+</html>

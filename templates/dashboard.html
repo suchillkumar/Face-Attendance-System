@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Face Attendance AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 2rem;
+            align-items: start;
+        }
+        .action-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 2rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            background: var(--primary-gradient);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.3);
+            text-align: center;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .action-button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(99, 102, 241, 0.4);
+            filter: brightness(1.1);
+            color: white;
+            text-decoration: none;
+        }
+        .mini-user-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 1.5rem;
+            margin-top: 2rem;
+        }
+        .delete-btn {
+            background: rgba(239, 68, 68, 0.1);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            border-radius: 8px;
+            padding: 4px 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .delete-btn:hover {
+            background: #ef4444;
+            color: white;
+        }
+        .date-picker {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: white;
+            font-family: inherit;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+        }
+    </style>
+</head>
+<body>
+    <div id="toast-container" style="position: fixed; top: 1.5rem; right: 1.5rem; z-index: 9999;"></div>
+
+    <div class="container-fluid">
+        <header>
+            <div class="navbar-brand">
+                <i class="material-icons">dashboard</i>
+                Admin Dashboard
+            </div>
+            <div class="navbar-text">
+                User Management & Status Monitor
+            </div>
+            <div class="user-stats">
+               <a href="/logout" class="btn-primary-custom" style="padding: 8px 16px; background: #ef4444; box-shadow: none;">Logout</a>
+            </div>
+        </header>
+
+        <main class="dashboard-grid">
+            <!-- LEFT COLUMN: Take Attendance + Small Users Widget -->
+            <section style="display: flex; flex-direction: column;">
+                <a href="/recognize_page" class="action-button">
+                    <i class="material-icons" style="font-size: 2.5rem;">camera_front</i>
+                    Take Attendance
+                </a>
+
+                <div class="mini-user-panel glass-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3 style="margin: 0; font-size: 1.1rem;"><i class="material-icons" style="vertical-align: middle; font-size: 1.2rem;">group</i> Users</h3>
+                        <a href="/register_page" style="color: var(--accent); text-decoration: none; font-size: 0.9rem; font-weight: 600;">+ New</a>
+                    </div>
+                    <div style="max-height: 400px; overflow-y: auto;">
+                        <table style="margin-top: 0;">
+                            <tbody>
+                                {% if user_list %}
+                                    {% for user in user_list %}
+                                    <tr id="user-row-{{ user.split('_')[1] }}">
+                                        <td style="padding: 8px; border: none; border-bottom: 1px solid var(--glass-border);">
+                                            <strong>{{ user.split('_')[0] }}</strong> <br>
+                                            <span style="font-size: 0.8rem; color: var(--text-muted);">ID: {{ user.split('_')[1] }}</span>
+                                        </td>
+                                        <td style="padding: 8px; border: none; border-bottom: 1px solid var(--glass-border); text-align: right;">
+                                            <button class="delete-btn" onclick="deleteUser('{{ user.split('_')[0] }}', '{{ user.split('_')[1] }}')" title="Delete User">
+                                                <i class="material-icons" style="font-size: 1.1rem;">delete_outline</i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr><td style="padding: 8px; text-align: center; color: var(--text-muted);">No users.</td></tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RIGHT COLUMN: Activity Log -->
+            <section class="glass-card">
+                <div class="card-header" style="justify-content: space-between;">
+                   <div style="display: flex; align-items: center; gap: 12px;">
+                        <i class="material-icons">assignment</i>
+                        <h2>Activity Log</h2>
+                   </div>
+                   <div style="display: flex; align-items: center; gap: 10px;">
+                        <label for="log-date" style="margin: 0; color: var(--text-muted);">Date:</label>
+                        <!-- Default to today's date placeholder -->
+                        <input type="text" id="log-date" class="date-picker" value="{{ datetoday2 }}" disabled style="width: auto;">
+                        <button class="btn-primary-custom" style="padding: 6px 12px; font-size: 0.9rem; background: transparent; border: 1px solid var(--glass-border);" onclick="fetchLogsPrompt()">
+                            <i class="material-icons" style="font-size: 1.2rem;">calendar_today</i> Search
+                        </button>
+                   </div>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Name</th>
+                                <th>ID</th>
+                                <th>Time</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attendance-tbody">
+                            {% if l %}
+                                {% for i in range(l) %}
+                                <tr id="log-row-{{ rolls[i] }}">
+                                    <td>{{ i+1 }}</td>
+                                    <td><strong>{{ names[i] }}</strong></td>
+                                    <td>{{ rolls[i] }}</td>
+                                    <td>{{ times[i] }}</td>
+                                    <td><span style="color: #10b981; font-weight: 600; background: rgba(16, 185, 129, 0.1); padding: 4px 8px; border-radius: 4px;">Present</span></td>
+                                    <td>
+                                        <button class="delete-btn" onclick="deleteAttendance('{{ rolls[i] }}')">
+                                            <i class="material-icons" style="font-size: 1.1rem;">delete</i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 0;">No attendance records found for this date.</td></tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        let currentDateStr = "{{ datetoday }}"; // The actual backend date format mm_dd_yy
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'glass-card';
+            let color = type === 'success' ? '#10b981' : '#ef4444';
+            toast.style.cssText = `padding: 1rem 1.5rem; background: ${color}; border: none; margin-bottom: 10px; color: white; display: flex; align-items: center; gap: 8px; font-weight: 600; z-index: 10000; position: relative;`;
+            toast.innerHTML = `<i class="material-icons">${type === 'success' ? 'check_circle' : 'error'}</i> ${message}`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 3000);
+        }
+
+        async function deleteUser(username, userid) {
+            if(!confirm(`Are you sure you want to completely delete user ${username}?\nThis will erase their face data and retrain the model.`)) return;
+            
+            const formData = new FormData();
+            formData.append('username', username);
+            formData.append('userid', userid);
+
+            try {
+                const res = await fetch('/api/delete_user', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.status === 'SUCCESS') {
+                    showToast(data.message, 'success');
+                    document.getElementById(`user-row-${userid}`).remove();
+                } else {
+                    showToast(data.message, 'error');
+                }
+            } catch (err) {
+                showToast("Failed to delete user", 'error');
+            }
+        }
+
+        async function deleteAttendance(userid) {
+            if(!confirm(`Delete attendance record for ID ${userid} on this date?`)) return;
+            
+            const formData = new FormData();
+            formData.append('userid', userid);
+            formData.append('date', currentDateStr);
+
+            try {
+                const res = await fetch('/api/delete_attendance', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.status === 'SUCCESS') {
+                    showToast(data.message, 'success');
+                    fetchLogs(currentDateStr); // Refresh logs
+                } else {
+                    showToast(data.message, 'error');
+                }
+            } catch (err) {
+                showToast("Failed to delete record", 'error');
+            }
+        }
+
+        async function fetchLogs(dateStr) {
+            try {
+                const res = await fetch(`/api/get_attendance?date=${dateStr}`);
+                const data = await res.json();
+                
+                const tbody = document.getElementById('attendance-tbody');
+                tbody.innerHTML = '';
+
+                if (data.status === 'SUCCESS') {
+                    if (data.logs.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 0;">No attendance records found for ${dateStr}.</td></tr>`;
+                        return;
+                    }
+
+                    data.logs.forEach((log, index) => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td>${index + 1}</td>
+                            <td><strong>${log.name}</strong></td>
+                            <td>${log.roll}</td>
+                            <td>${log.time}</td>
+                            <td><span style="color: #10b981; font-weight: 600; background: rgba(16, 185, 129, 0.1); padding: 4px 8px; border-radius: 4px;">Present</span></td>
+                            <td>
+                                <button class="delete-btn" onclick="deleteAttendance('${log.roll}')">
+                                    <i class="material-icons" style="font-size: 1.1rem;">delete</i>
+                                </button>
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                } else {
+                    showToast("Failed to fetch logs", "error");
+                }
+            } catch (err) {
+                showToast("Failed to reach server", "error");
+            }
+        }
+
+        function fetchLogsPrompt() {
+            let userDate = prompt("Enter Date (Format: MM_DD_YY, e.g., 04_02_26):", currentDateStr);
+            if (userDate && userDate.trim() !== '') {
+                currentDateStr = userDate.trim();
+                document.getElementById('log-date').value = "Date: " + currentDateStr;
+                fetchLogs(currentDateStr);
+            }
+        }
+    </script>
+</body>
+</html>

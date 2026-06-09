@@ -1,0 +1,295 @@
+{% extends 'base.html' %}
+
+{% block title %}Live Tracking - FocusRec{% endblock %}
+
+{% block content %}
+<div class="page-title">
+    <h1>Live <span class="text-gradient">TrackingHUD</span></h1>
+    <p>Real-time facial verification and attendance marking</p>
+</div>
+
+<div class="layout-grid">
+    <!-- Camera Feed Column -->
+    <div class="panel" style="display: flex; flex-direction: column;">
+        <div class="panel-header">
+            <h2 class="panel-title"><i class="material-icons">videocam</i> Camera Feed</h2>
+            <div id="detection-indicator" style="display: none;" class="status-indicator">
+                <div class="pulse-dot"></div> Scanning...
+            </div>
+        </div>
+
+        <div class="video-container" id="camera-container">
+            <!-- Placeholder -->
+            <div id="camera-placeholder" style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                <i class="material-icons" style="font-size: 3rem; color: #334155;">camera_alt</i>
+                <span>Click Start Camera to begin automatic verification</span>
+            </div>
+            <!-- Video feed -->
+            <img id="video-feed" src="" alt="Live Feed">
+            
+            <!-- Success Overlay Card -->
+            <div id="success-card" class="blue-card-overlay">
+                <div style="display: flex; align-items: center; gap: 15px; width: 90%;">
+                    <i class="material-icons" style="font-size: 2.5rem; color: #10b981;">verified_user</i>
+                    <div style="flex-grow: 1; text-align: left;">
+                        <h2 style="font-size: 1.2rem; margin: 0; color: #fff;">IDENTITY VERIFIED</h2>
+                        <p style="margin: 0; opacity: 0.9; color: #a1a1aa;"><span id="res-name" style="color:#fff; font-weight:600;">User Name</span> (<span id="res-reg">-</span>)</p>
+                    </div>
+                    <button class="icon-btn" onclick="document.getElementById('success-card').classList.remove('active')" style="color: white;">
+                        <i class="material-icons">close</i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: center; gap: 12px; margin-top: auto;">
+            <button id="btn-start" class="btn-primary" style="width: auto; padding: 12px 30px;" onclick="startCamera()">
+                <i class="material-icons">play_arrow</i> Start Camera
+            </button>
+            <button id="btn-stop" class="btn-danger" style="width: auto; padding: 12px 30px; display: none;" onclick="stopCamera()">
+                <i class="material-icons">stop</i> Stop Camera
+            </button>
+        </div>
+    </div>
+
+    <!-- Verified Log Column -->
+    <div class="panel">
+        <div class="panel-header" style="border-bottom: 1px solid var(--card-border); padding-bottom: 1.5rem; margin-bottom: 1.5rem;">
+            <h2 class="panel-title"><i class="material-icons">list_alt</i> Activity Log</h2>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <input type="date" id="log-date" class="date-picker" onchange="fetchLogs()">
+                <button class="icon-btn" title="Download CSV" onclick="downloadCSV()">
+                    <i class="material-icons" style="color: #6366f1;">description</i>
+                </button>
+                <button class="icon-btn" title="Refresh" onclick="fetchLogs()">
+                    <i class="material-icons">refresh</i>
+                </button>
+            </div>
+        </div>
+
+        <div style="max-height: 280px; overflow-y: auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>S.No</th>
+                        <th>Name</th>
+                        <th>Reg No</th>
+                        <th>Date</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="attendance-tbody">
+                    {% if l %}
+                        {% for i in range(l) %}
+                        <tr>
+                            <td>{{ i+1 }}</td>
+                            <td><strong>{{ names[i] }}</strong></td>
+                            <td>{{ rolls[i] }}</td>
+                            <td>{{ datetoday }}</td>
+                            <td>{{ times[i] }}</td>
+                            <td><span class="status-badge"><i class="material-icons" style="font-size:12px;">check</i> Present</span></td>
+                            <td>
+                                <button class="icon-btn" style="color: var(--danger);" onclick="deleteAttendance('{{ rolls[i] }}')">
+                                    <i class="material-icons" style="font-size:18px;">delete</i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr><td colspan="6" style="text-align: center; padding: 40px 0; color: var(--text-muted);">No records yet today.</td></tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let pollInterval = null;
+    const datetoday = "{{ datetoday }}";
+
+    // Format date for date picker YYYY-MM-DD
+    window.onload = function() {
+        // Set date picker to today's date
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        document.getElementById('log-date').value = `${yyyy}-${mm}-${dd}`;
+        fetchLogs(); // Load today's logs initially
+    };
+
+    function formatDateForBackend(inputDate) {
+        if(!inputDate) return datetoday;
+        // From YYYY-MM-DD to MM_DD_YY
+        const [y, m, d] = inputDate.split('-');
+        return `${m}_${d}_${y.substring(2)}`;
+    }
+
+    function startCamera() {
+        document.getElementById('camera-placeholder').style.display = 'none';
+        document.getElementById('success-card').classList.remove('active');
+        document.getElementById('video-feed').src = "{{ url_for('video_feed', mode='detect') }}";
+        document.getElementById('video-feed').style.display = 'block';
+        document.getElementById('detection-indicator').style.display = 'flex';
+        
+        document.getElementById('btn-start').style.display = 'none';
+        document.getElementById('btn-stop').style.display = 'inline-flex';
+        
+        // Start Polling API
+        if(pollInterval) clearInterval(pollInterval);
+        pollInterval = setInterval(checkScanStatus, 1000);
+    }
+
+    async function stopCamera() {
+        // Stop polling
+        if(pollInterval) clearInterval(pollInterval);
+        
+        document.getElementById('video-feed').src = "";
+        document.getElementById('video-feed').style.display = 'none';
+        document.getElementById('success-card').classList.remove('active');
+        document.getElementById('detection-indicator').style.display = 'none';
+        document.getElementById('camera-placeholder').style.display = 'flex';
+        
+        document.getElementById('btn-start').style.display = 'inline-flex';
+        document.getElementById('btn-stop').style.display = 'none';
+
+        // Notify backend to release
+        await fetch('/api/stop_camera', {method: 'POST'});
+        await fetch('/api/clear_scan');
+    }
+
+    async function checkScanStatus() {
+        try {
+            // Poll for real-time face detection (shows any face: registered or unknown)
+            const detRes = await fetch('/api/detected_face');
+            const detResult = await detRes.json();
+            
+            if (detResult.status === 'DETECTED') {
+                // Show detected face (registered name or "Unknown")
+                const detectedFace = detResult.face;
+                const isRegistered = detectedFace !== 'Unknown';
+                
+                // Update detection indicator with face name
+                const indicator = document.getElementById('detection-indicator');
+                if (indicator) {
+                    indicator.innerHTML = `<div class="pulse-dot"></div> ${detectedFace}`;
+                    indicator.className = `status-indicator ${isRegistered ? 'registered' : 'unknown'}`;
+                    indicator.style.display = 'flex';
+                }
+            }
+            
+            // Poll for attendance logging (only when someone is actually marked as attended)
+            const scanRes = await fetch('/api/scan_status');
+            const result = await scanRes.json();
+            
+            if (result.status === 'LOGGED') {
+                // Do NOT stop polling or hide video
+                
+                // Show attendance overlay
+                document.getElementById('res-name').innerText = result.data.name;
+                document.getElementById('res-reg').innerText = result.data.roll;
+                
+                document.getElementById('success-card').classList.add('active');
+                
+                // Auto-hide success overlay after 4 seconds
+                setTimeout(() => {
+                    document.getElementById('success-card').classList.remove('active');
+                }, 4000);
+
+                // Refresh log table automatically
+                fetchLogs();
+                // Clear the scan from backend so we can detect again
+                fetch('/api/clear_scan');
+            }
+        } catch(err) {
+            console.error("Polling error", err);
+        }
+    }
+
+    function downloadCSV() {
+        const pickerValue = document.getElementById('log-date').value;
+        const dateStr = formatDateForBackend(pickerValue);
+        window.location.href = `/api/download_csv?date=${dateStr}`;
+    }
+
+    async function fetchLogs() {
+        const pickerValue = document.getElementById('log-date').value;
+        const dateStr = formatDateForBackend(pickerValue);
+        
+        try {
+            const res = await fetch(`/api/get_attendance?date=${dateStr}`);
+            const data = await res.json();
+            const tbody = document.getElementById('attendance-tbody');
+            tbody.innerHTML = '';
+
+            if (data.status === 'SUCCESS' && data.logs.length > 0) {
+                data.logs.forEach((log, i) => {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${i + 1}</td>
+                            <td><strong>${log.name}</strong></td>
+                            <td>${log.roll}</td>
+                            <td>${dateStr}</td>
+                            <td>${log.time}</td>
+                            <td><span class="status-badge"><i class="material-icons" style="font-size:12px;">check</i> Present</span></td>
+                            <td>
+                                <button class="icon-btn" style="color: var(--danger);" onclick="deleteAttendance('${log.roll}')">
+                                    <i class="material-icons" style="font-size:18px;">delete</i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } else {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 60px 0;">
+                    <div style="color: var(--text-muted); opacity: 0.5;">
+                        <i class="material-icons" style="font-size: 3rem; margin-bottom: 1rem;">event_busy</i>
+                        <br>No attendance records found for this date.
+                    </div>
+                </td></tr>`;
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    async function deleteAttendance(userid) {
+        if(!confirm(`Delete attendance record for ID ${userid}?`)) return;
+        
+        try {
+            const res = await fetch('/api/delete_attendance', { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userid: userid, date: datetoday }) 
+            });
+            const data = await res.json();
+            if (data.status === 'SUCCESS') {
+                showToast(data.message, 'success');
+                fetchLogs(); // Refresh logs
+            } else {
+                showToast(data.message, 'error');
+            }
+        } catch (err) {
+            showToast("Failed to delete record", 'error');
+        }
+    }
+</script>
+<style>
+.status-indicator.registered {
+    background-color: rgba(16, 185, 129, 0.15);
+    border-color: #10b981;
+    color: #10b981;
+}
+
+.status-indicator.unknown {
+    background-color: rgba(239, 68, 68, 0.15);
+    border-color: #ef4444;
+    color: #ef4444;
+}
+</style>
+{% endblock %}

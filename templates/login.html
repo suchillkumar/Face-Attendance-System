@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Faceon</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='faceon_logo.png') }}">
+</head>
+<body class="login-page">
+    <div class="panel login-box">
+        <div style="text-align: center; margin-bottom: 2rem;">
+            <img src="{{ url_for('static', filename='faceon_logo.png') }}" alt="Faceon" style="width:56px;height:56px;border-radius:14px;object-fit:cover;margin-bottom:12px;">
+            <h2 style="margin: 0;">Welcome to Faceon</h2>
+            <p style="color: var(--text-muted); margin: 5px 0 0 0;">Sign in to access the attendance dashboard.</p>
+        </div>
+        
+        {% if error %}
+        <div class="auth-error">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form class="auth-form" action="/login" method="POST">
+            <div class="form-group">
+                <label>Username or Email</label>
+                <input type="text" name="username" placeholder="admin or admin@example.com" required autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" placeholder="••••••••" required>
+            </div>
+            <button type="submit" class="btn-primary">Login</button>
+        </form>
+
+        <div class="auth-links">
+            <a href="/signup">Create an account</a>
+            <a href="/forgot-password">Forgot password?</a>
+        </div>
+    </div>
+</body>
+</html>
